@@ -45,6 +45,13 @@ function buildTransformStream({ provider, sourceFormat, targetFormat, userAgent,
   return createPassthroughStreamWithLogger(provider, reqLogger, model, connectionId, body, onStreamComplete, apiKey, toolNameMap);
 }
 
+// `application/x-ndjson` is Ollama's streaming wire; a missing Content-Type on a
+// streamed 2xx is tolerated the same way the SSE path tolerates an empty one.
+function upstreamContentTypeIsNdjson(contentType) {
+  const ct = (contentType || '').toLowerCase();
+  return ct.includes('ndjson') || ct === '';
+}
+
 /**
  * Handle streaming response — pipe provider SSE through transform stream to client.
  */
@@ -64,8 +71,14 @@ export async function handleStreamingResponse({ providerResponse, provider, mode
   // return a clean JSON error instead. The message is stripped of HTML tags
   // and clamped so untrusted upstream text never reaches the client verbatim
   // (the UI may render error.message as HTML).
+  // Ollama Cloud streams NDJSON (`application/x-ndjson`) — raw JSON objects, one per
+  // line, no `data:` prefix. parseSSELine already handles that shape when the target
+  // format is OLLAMA, so treating it as "not SSE" here rejects a perfectly good
+  // stream after the upstream has already generated the whole answer.
+  const isNdjsonStream = targetFormat === FORMATS.OLLAMA
+    && upstreamContentTypeIsNdjson(providerResponse.headers.get('content-type'));
   const upstreamContentType = (providerResponse.headers.get('content-type') || '').toLowerCase();
-  if (upstreamContentType && !upstreamContentType.includes('text/event-stream') && !upstreamContentType.includes('application/json')) {
+  if (!isNdjsonStream && upstreamContentType && !upstreamContentType.includes('text/event-stream') && !upstreamContentType.includes('application/json')) {
     const bodyText = await providerResponse.text().catch(() => '');
     const titleMatch = bodyText.match(/<title>([^<]+)<\/title>/i);
     const sanitizedTitle = (titleMatch?.[1] || '').replace(/<[^>]*>/g, '').replace(/[\r\n]+/g, ' ').trim().slice(0, 160);
