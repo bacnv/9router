@@ -258,3 +258,169 @@ describe("Gemini native v1beta endpoint", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 });
+
+describe("Gemini /v1beta chat bridge", () => {
+  const tools = [
+    {
+      functionDeclarations: [
+        {
+          name: "get_weather",
+          description: "Get weather",
+          parameters: {
+            type: "OBJECT",
+            properties: { city: { type: "STRING" } },
+            required: ["city"],
+          },
+        },
+      ],
+    },
+  ];
+
+  const weatherRequest = {
+    contents: [{ role: "user", parts: [{ text: "Use the get_weather tool for Paris." }] }],
+    tools,
+  };
+
+  function sseResponse(chunks) {
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          const encoder = new TextEncoder();
+          for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+          controller.close();
+        },
+      }),
+      { status: 200, headers: { "Content-Type": "text/event-stream" } }
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getSettings.mockResolvedValue({ requireApiKey: false });
+    mocks.isValidApiKey.mockResolvedValue(true);
+  });
+
+  it("forwards functionDeclarations as OpenAI tools", async () => {
+    mocks.handleChat.mockResolvedValueOnce(Response.json({ candidates: [] }));
+
+    const request = makeGeminiRequest("ag/gemini-4-hydrogen-high:generateContent", weatherRequest);
+    await POST(request, {
+      params: Promise.resolve({ path: ["ag", "gemini-4-hydrogen-high:generateContent"] }),
+    });
+
+    const sent = await mocks.handleChat.mock.calls[0][0].json();
+    expect(sent.tools).toHaveLength(1);
+    expect(sent.tools[0].function.name).toBe("get_weather");
+    // Gemini-native casing must be lowered for OpenAI-compatible upstreams.
+    expect(sent.tools[0].function.parameters.type).toBe("object");
+    expect(sent.tools[0].function.parameters.properties.city.type).toBe("string");
+  });
+
+  it("maps functionResponse back to a paired tool message", async () => {
+    mocks.handleChat.mockResolvedValueOnce(Response.json({ candidates: [] }));
+
+    await POST(
+      makeGeminiRequest("ag/gemini-4-hydrogen-high:generateContent", {
+        contents: [
+          { role: "user", parts: [{ text: "weather?" }] },
+          { role: "model", parts: [{ functionCall: { name: "get_weather", args: { city: "Paris" } } }] },
+          { role: "user", parts: [{ functionResponse: { name: "get_weather", response: { result: { temp: 21 } } } }] },
+        ],
+      }),
+      { params: Promise.resolve({ path: ["ag", "gemini-4-hydrogen-high:generateContent"] }) }
+    );
+
+    const sent = await mocks.handleChat.mock.calls[0][0].json();
+    const assistant = sent.messages.find((m) => m.tool_calls);
+    const tool = sent.messages.find((m) => m.role === "tool");
+    expect(assistant.tool_calls[0].id).toBe("call_get_weather");
+    expect(tool.tool_call_id).toBe("call_get_weather");
+  });
+
+  it("emits one functionCall part from streamed tool_call fragments", async () => {
+    mocks.handleChat.mockResolvedValueOnce(
+      sseResponse([
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_abc","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"city\\":"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"Paris\\"}"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\n',
+        "data: [DONE]\n\n",
+      ])
+    );
+
+    const response = await POST(
+      makeGeminiRequest("ag/gemini-4-hydrogen-high:streamGenerateContent?alt=sse", weatherRequest),
+      { params: Promise.resolve({ path: ["ag", "gemini-4-hydrogen-high:streamGenerateContent"] }) }
+    );
+
+    const text = await response.text();
+    const frames = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => JSON.parse(line.slice(5).trim()));
+
+    const functionCalls = frames.flatMap((f) =>
+      (f.candidates?.[0]?.content?.parts || []).filter((p) => p.functionCall)
+    );
+    expect(functionCalls).toHaveLength(1);
+    expect(functionCalls[0].functionCall.name).toBe("get_weather");
+    expect(functionCalls[0].functionCall.args).toEqual({ city: "Paris" });
+    expect(functionCalls[0].functionCall.id).toBe("call_abc");
+  });
+
+  it("reassembles a data line split across two chunks", async () => {
+    mocks.handleChat.mockResolvedValueOnce(
+      sseResponse([
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_xyz","function":{"name":"get_weather","argu',
+        'ments":"{\\"city\\":\\"Paris\\"}"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\n',
+      ])
+    );
+
+    const response = await POST(
+      makeGeminiRequest("ag/gemini-4-hydrogen-high:streamGenerateContent?alt=sse", weatherRequest),
+      { params: Promise.resolve({ path: ["ag", "gemini-4-hydrogen-high:streamGenerateContent"] }) }
+    );
+
+    const text = await response.text();
+    const functionCalls = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .flatMap((line) => JSON.parse(line.slice(5).trim()).candidates?.[0]?.content?.parts || [])
+      .filter((p) => p.functionCall);
+
+    expect(functionCalls).toHaveLength(1);
+    expect(functionCalls[0].functionCall.args).toEqual({ city: "Paris" });
+  });
+
+  it("converts message.tool_calls on the non-stream path", async () => {
+    mocks.handleChat.mockResolvedValueOnce(
+      Response.json({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                { id: "call_abc", type: "function", function: { name: "get_weather", arguments: '{"city":"Paris"}' } },
+              ],
+            },
+            finish_reason: "tool_calls",
+          },
+        ],
+      })
+    );
+
+    const response = await POST(
+      makeGeminiRequest("ag/gemini-4-hydrogen-high:generateContent", weatherRequest),
+      { params: Promise.resolve({ path: ["ag", "gemini-4-hydrogen-high:generateContent"] }) }
+    );
+
+    const body = await response.json();
+    const candidate = body.candidates[0];
+    expect(candidate.finishReason).toBe("STOP");
+    expect(candidate.content.parts).toEqual([
+      { functionCall: { id: "call_abc", name: "get_weather", args: { city: "Paris" } } },
+    ]);
+  });
+});

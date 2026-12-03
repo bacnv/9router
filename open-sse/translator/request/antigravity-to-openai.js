@@ -85,8 +85,10 @@ export function antigravityToOpenAIRequest(model, body, stream) {
 }
 
 // Recursively convert Antigravity schema types (OBJECT, STRING, etc.) to lowercase
-// and strip unsupported fields like enumDescriptions
-function normalizeSchemaTypes(schema) {
+// and strip unsupported fields like enumDescriptions.
+// Exported: the /v1beta Gemini bridge takes Gemini-native schemas from the client and
+// forwards them to whichever provider the model resolves to, so it needs the same pass.
+export function normalizeSchemaTypes(schema) {
   if (!schema || typeof schema !== "object") return schema;
 
   const result = Array.isArray(schema) ? [...schema] : { ...schema };

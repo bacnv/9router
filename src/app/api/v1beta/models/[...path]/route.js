@@ -9,6 +9,9 @@ import { getSettings } from "@/lib/localDb";
 import { PROVIDER_MODELS } from "@/shared/constants/models";
 import { GEMINI_NATIVE_TTS_FETCH_TIMEOUT_MS } from "open-sse/config/runtimeConfig.js";
 import { initTranslators } from "open-sse/translator/index.js";
+import { geminiToOpenAIRequest } from "open-sse/translator/request/gemini-to-openai.js";
+import { normalizeSchemaTypes } from "open-sse/translator/request/antigravity-to-openai.js";
+import { budgetToEffort } from "open-sse/translator/concerns/thinking.js";
 import { getKeyAccessContext, enforceKeyAccessResolved } from "@/sse/services/keyAccess.js";
 
 let initialized = false;
@@ -94,8 +97,13 @@ export async function POST(request, { params }) {
     //   :generateContent       => stream: false (plain JSON)
     const stream = action === ":streamGenerateContent";
 
-    // Convert Gemini request format to OpenAI/internal format
-    const convertedBody = convertGeminiToInternal(body, model, stream);
+    // Gemini → OpenAI through the shipped translator: it maps
+    // functionDeclarations → tools, inlineData → image_url and
+    // functionResponse → a role:"tool" message with the matching tool_call_id.
+    const convertedBody = applyThinkingBudget(
+      body,
+      normalizeToolSchemas(geminiToOpenAIRequest(model, body, stream)),
+    );
 
     // Create new request with converted body
     const newRequest = new Request(request.url, {
@@ -371,42 +379,33 @@ async function forwardGeminiNativeRequest(request, body, model, action) {
 }
 
 /**
- * Convert Gemini request format to OpenAI/internal format.
- *
- * @param {object} geminiBody  - parsed Gemini request body
- * @param {string} model       - resolved model string (e.g. "gemini-pro-high")
- * @param {boolean} stream     - whether to stream (from URL action)
+ * Gemini schemas are authored in Gemini-native casing ("OBJECT", "STRING"); OpenAI
+ * tool schemas require lowercase. The antigravity path already passes through the
+ * same helper; a non-Gemini target (the route accepts any provider prefix) would
+ * otherwise 400 on invalid_json_schema.
  */
-function convertGeminiToInternal(geminiBody, model, stream) {
-  const messages = [];
-
-  // Convert system instruction
-  if (geminiBody.systemInstruction) {
-    const systemText = geminiBody.systemInstruction.parts
-      ?.map(p => p.text)
-      .join("\n") || "";
-    if (systemText) {
-      messages.push({ role: "system", content: systemText });
+function normalizeToolSchemas(convertedBody) {
+  if (!Array.isArray(convertedBody?.tools)) return convertedBody;
+  for (const tool of convertedBody.tools) {
+    if (tool?.function?.parameters) {
+      tool.function.parameters = normalizeSchemaTypes(tool.function.parameters);
     }
   }
+  return convertedBody;
+}
 
-  // Convert contents to messages
-  if (geminiBody.contents) {
-    for (const content of geminiBody.contents) {
-      const role = content.role === "model" ? "assistant" : "user";
-      const text = content.parts?.map(p => p.text).join("\n") || "";
-      messages.push({ role, content: text });
-    }
-  }
-
-  return {
-    model,
-    messages,
-    stream,
-    max_tokens: geminiBody.generationConfig?.maxOutputTokens,
-    temperature: geminiBody.generationConfig?.temperature,
-    top_p: geminiBody.generationConfig?.topP,
-  };
+/**
+ * Gemini expresses thinking as a token budget; a negative budget means "let the
+ * model decide". Map it onto the OpenAI effort field the rest of the pipeline
+ * already understands — the antigravity translator does the same.
+ */
+function applyThinkingBudget(geminiBody, convertedBody) {
+  const budget = Number(geminiBody?.generationConfig?.thinkingConfig?.thinkingBudget);
+  if (!Number.isFinite(budget)) return convertedBody;
+  if (budget === 0) convertedBody.reasoning_effort = "none";
+  else if (budget < 0) convertedBody.reasoning_effort = "high";
+  else convertedBody.reasoning_effort = budgetToEffort(budget);
+  return convertedBody;
 }
 
 /** Map OpenAI finish_reason => Gemini finishReason */
@@ -438,78 +437,122 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
 
+  // OpenAI streams a tool call as fragments (`index`, `id`, `function.name`,
+  // `function.arguments`) spread across chunks; Gemini wants one complete
+  // `functionCall` part. Accumulate here and emit on finish_reason.
+  const toolCallAccum = new Map(); // index -> { id, name, arguments }
+  // A `data:` line can be split across two TCP chunks. Without this the halves
+  // fail JSON.parse and are dropped — harmless for text, fatal for a tool call,
+  // whose arguments would arrive truncated.
+  let buffer = "";
+
+  const emitLine = (line, controller) => {
+    if (!line.startsWith("data:")) return;
+
+    const data = line.slice(5).trim();
+
+    // Drop empty lines and the OpenAI [DONE] sentinel.
+    // Gemini SSE ends by stream close, no sentinel needed.
+    if (!data || data === "[DONE]") return;
+
+    let parsed;
+    try {
+      parsed = JSON.parse(data);
+    } catch {
+      return;
+    }
+
+    const choice = parsed.choices?.[0];
+    if (!choice) return;
+
+    const delta = choice.delta || {};
+
+    if (delta.tool_calls) {
+      for (const tc of delta.tool_calls) {
+        const idx = tc.index ?? 0;
+        let accum = toolCallAccum.get(idx);
+        if (!accum) {
+          accum = { id: "", name: "", arguments: "" };
+          toolCallAccum.set(idx, accum);
+        }
+        if (tc.id) accum.id = tc.id;
+        if (tc.function?.name) accum.name += tc.function.name;
+        if (tc.function?.arguments) accum.arguments += tc.function.arguments;
+      }
+    }
+
+    const parts = [];
+    if (delta.reasoning_content) {
+      parts.push({ text: delta.reasoning_content, thought: true });
+    }
+    if (delta.content) {
+      parts.push({ text: delta.content });
+    }
+
+    // Emit accumulated tool calls as complete functionCall parts at finish.
+    // The upstream id is carried through: the client replays it in the
+    // functionResponse, which is what lets the thought-signature store find the
+    // signature that produced this call (see openai-to-gemini.js's lookup).
+    if (choice.finish_reason) {
+      for (const accum of toolCallAccum.values()) {
+        let args = {};
+        try { args = JSON.parse(accum.arguments || "{}"); } catch { /* empty */ }
+        const functionCall = { name: accum.name, args };
+        if (accum.id) functionCall.id = accum.id;
+        parts.push({ functionCall });
+      }
+      toolCallAccum.clear();
+    }
+
+    // Skip pure role-only deltas with no content and no finish signal
+    if (parts.length === 0 && !choice.finish_reason) return;
+
+    const candidate = {
+      content: {
+        role: "model",
+        parts: parts.length > 0 ? parts : [{ text: "" }],
+      },
+      index: 0,
+    };
+
+    if (choice.finish_reason) {
+      candidate.finishReason = FINISH_REASON_MAP[choice.finish_reason] || "STOP";
+    }
+
+    const geminiChunk = { candidates: [candidate] };
+
+    // Attach usage + modelVersion on the final chunk (when finish_reason is set)
+    if (choice.finish_reason && parsed.usage) {
+      geminiChunk.usageMetadata = {
+        promptTokenCount: parsed.usage.prompt_tokens || 0,
+        candidatesTokenCount: parsed.usage.completion_tokens || 0,
+        totalTokenCount: parsed.usage.total_tokens || 0,
+      };
+      const reasoningTokens =
+        parsed.usage.completion_tokens_details?.reasoning_tokens;
+      if (reasoningTokens) {
+        geminiChunk.usageMetadata.thoughtsTokenCount = reasoningTokens;
+      }
+      geminiChunk.modelVersion = parsed.model || model;
+    }
+
+    controller.enqueue(
+      encoder.encode("data: " + JSON.stringify(geminiChunk) + "\r\n\r\n")
+    );
+  };
+
   const transformStream = new TransformStream({
     transform(chunk, controller) {
-      const text = decoder.decode(chunk, { stream: true });
-      const lines = text.split("\n");
-
-      for (const line of lines) {
-        if (!line.startsWith("data:")) continue;
-
-        const data = line.slice(5).trim();
-
-        // Drop empty lines and the OpenAI [DONE] sentinel.
-        // Gemini SSE ends by stream close, no sentinel needed.
-        if (!data || data === "[DONE]") continue;
-
-        let parsed;
-        try {
-          parsed = JSON.parse(data);
-        } catch {
-          continue;
-        }
-
-        const choice = parsed.choices?.[0];
-        if (!choice) continue;
-
-        const delta = choice.delta || {};
-
-        const parts = [];
-        if (delta.reasoning_content) {
-          parts.push({ text: delta.reasoning_content, thought: true });
-        }
-        if (delta.content) {
-          parts.push({ text: delta.content });
-        }
-
-        // Skip pure role-only deltas with no content and no finish signal
-        if (parts.length === 0 && !choice.finish_reason) continue;
-
-        const candidate = {
-          content: {
-            role: "model",
-            parts: parts.length > 0 ? parts : [{ text: "" }],
-          },
-          index: 0,
-        };
-
-        if (choice.finish_reason) {
-          candidate.finishReason = FINISH_REASON_MAP[choice.finish_reason] || "STOP";
-        }
-
-        const geminiChunk = { candidates: [candidate] };
-
-        // Attach usage + modelVersion on the final chunk (when finish_reason is set)
-        if (choice.finish_reason && parsed.usage) {
-          geminiChunk.usageMetadata = {
-            promptTokenCount: parsed.usage.prompt_tokens || 0,
-            candidatesTokenCount: parsed.usage.completion_tokens || 0,
-            totalTokenCount: parsed.usage.total_tokens || 0,
-          };
-          const reasoningTokens =
-            parsed.usage.completion_tokens_details?.reasoning_tokens;
-          if (reasoningTokens) {
-            geminiChunk.usageMetadata.thoughtsTokenCount = reasoningTokens;
-          }
-          geminiChunk.modelVersion = parsed.model || model;
-        }
-
-        controller.enqueue(
-          encoder.encode("data: " + JSON.stringify(geminiChunk) + "\r\n\r\n")
-        );
-      }
+      buffer += decoder.decode(chunk, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) emitLine(line, controller);
     },
-    // No flush() needed: Gemini SSE ends by stream close, not a sentinel
+    // Flush a trailing line that never got its newline.
+    flush(controller) {
+      buffer += decoder.decode();
+      if (buffer) emitLine(buffer, controller);
+    },
   });
 
   return new Response(upstreamResponse.body.pipeThrough(transformStream), {
@@ -558,7 +601,26 @@ async function convertOpenAIResponseToGemini(response, model) {
   if (message.reasoning_content) {
     parts.push({ text: message.reasoning_content, thought: true });
   }
-  parts.push({ text: message.content || "" });
+  if (message.content) {
+    parts.push({ text: message.content });
+  }
+
+  for (const tc of message.tool_calls ?? []) {
+    let args = {};
+    try { args = JSON.parse(tc.function?.arguments || "{}"); } catch { /* empty */ }
+    const functionCall = { name: tc.function?.name, args };
+    // Carry the upstream id so the client's replayed functionResponse pairs
+    // with the stored thought signature.
+    if (tc.id) functionCall.id = tc.id;
+    parts.push({ functionCall });
+  }
+
+  // A tool-only reply still needs at least one part, and Gemini rejects an
+  // empty text part alongside a functionCall, so fall back to text only when
+  // nothing else was produced.
+  if (parts.length === 0) {
+    parts.push({ text: "" });
+  }
 
   const finishReason = FINISH_REASON_MAP[finish_reason] || "STOP";
 
