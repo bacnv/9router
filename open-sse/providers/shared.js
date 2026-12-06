@@ -29,9 +29,9 @@ export function mapStainlessArch() {
 export const ANTHROPIC_API_VERSION = "2023-06-01";
 // Floor version only; the live value comes from npm (utils/claudeCliVersion.js)
 // and outbound claude-cli/x.y.z headers are rewritten in proxyAwareFetch.
-// The fork's manual bump to 2.1.290 is subsumed: upstream resolves the latest
-// release itself and never drops below this floor.
-export const CLAUDE_CLI_VERSION = "2.1.328";
+export const CLAUDE_CLI_VERSION = "2.1.337";
+// Entrypoint the gateway presents for every Claude OAuth request (UA + billing).
+export const CLAUDE_CODE_ENTRYPOINT = "cli";
 setClaudeCliFallback(CLAUDE_CLI_VERSION);
 
 // Shared Claude-compatible API headers (reused across claude-format providers)

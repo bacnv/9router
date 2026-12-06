@@ -152,8 +152,11 @@ export async function POST(request, { params }) {
     // 429 that led here know nothing about it. Clear them or the account stays skipped
     // until the stale expiry. A still-exhausted window re-locks on its next 429.
     if (consumeResult.ok) {
-      await updateProviderConnection(connectionId, buildResetQuotaStateUpdate(connection))
-        .catch((e) => console.warn(`[Codex Reset Credits] cleared upstream, but lock cleanup failed: ${e.message}`));
+      try {
+        await updateProviderConnection(connectionId, buildResetQuotaStateUpdate(connection));
+      } catch (e) {
+        console.warn(`[Codex Reset Credits] cleared upstream, but lock cleanup failed: ${e.message}`);
+      }
     }
 
     return getResponseForConsumeResult(consumeResult, redeemRequestId);

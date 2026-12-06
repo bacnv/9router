@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { CLAUDE_CLI_VERSION } from "../../open-sse/providers/shared.js";
+import { CLAUDE_CLI_VERSION, CLAUDE_CODE_ENTRYPOINT } from "../../open-sse/providers/shared.js";
 
 // ─── DefaultExecutor.buildHeaders() ──────────────────────────────────────────
 
@@ -33,7 +33,7 @@ describe("DefaultExecutor.buildHeaders() — claude provider", () => {
     // Asserted against the constant, not a literal: the bundled floor is
     // rewritten at fetch time by claudeCliVersion.js, so a hardcoded string
     // breaks on every version bump for no signal.
-    expect(headers["User-Agent"]).toBe(`claude-cli/${CLAUDE_CLI_VERSION} (external, sdk-cli)`);
+    expect(headers["User-Agent"]).toBe(`claude-cli/${CLAUDE_CLI_VERSION} (external, ${CLAUDE_CODE_ENTRYPOINT})`);
   });
 
   it("includes heavy-agent beta flags for claude-opus-5", () => {

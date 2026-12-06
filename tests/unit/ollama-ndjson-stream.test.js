@@ -20,13 +20,13 @@ const { handleStreamingResponse } = await import("../../open-sse/handlers/chatCo
 
 const ndjson = (obj) => `${JSON.stringify(obj)}\n`;
 
-function args({ contentType, targetFormat, raw }) {
+function args({ contentType, targetFormat, raw, provider = "ollama" }) {
   const calls = [];
   return {
     calls,
     value: {
       providerResponse: new Response(raw, { status: 200, headers: { "content-type": contentType } }),
-      provider: "ollama",
+      provider,
       model: "deepseek-v4.1-flash:1017-cloud",
       sourceFormat: FORMATS.CLAUDE,
       targetFormat,
@@ -81,11 +81,13 @@ describe("handleStreamingResponse — content-type gate", () => {
     expect(await result.response.text()).toContain("502 Bad Gateway");
   });
 
-  it("still blocks NDJSON when the client is not an Ollama client", async () => {
-    // A non-Ollama target would hand this to the SSE translator, which cannot read it.
+  it("still blocks NDJSON from a provider that does not speak it", async () => {
+    // The exemption is provider-scoped (registry format "ollama"); any other
+    // upstream returning ndjson stays an anomaly, same as an HTML error page.
     const { value } = args({
       contentType: "application/x-ndjson",
       targetFormat: FORMATS.CLAUDE,
+      provider: "openai",
       raw: ndjson({ model: "m", message: { content: "hi" } }),
     });
 
