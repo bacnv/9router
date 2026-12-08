@@ -32,6 +32,7 @@ const ALIAS_TOKENS = [
   "odg","opendesign","opendesign-go","dr","relay","deeprelay",
   "qc","qctp","qwencloud","qwen-cloud",
   "fcineo","fpt-neo","fpt-token","fci-neo",
+  "subq","subq-ai",
 ];
 
 // Sort idToAlias by key — runtime accesses by key, order is irrelevant (content-based)

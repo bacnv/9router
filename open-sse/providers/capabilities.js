@@ -533,6 +533,15 @@ PROVIDER_CAPABILITIES["synthetic"] = {
   "hf:nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4": { vision: false, reasoning: true, contextWindow: 262144, maxOutput: 65536 },
 };
 
+// SubQ AI — Savant is an OpenAI Chat wire with reasoning that cannot be turned
+// off (docs: `none` and `reasoning:{effort:"none"}` are hard 400s), so every
+// entry pins thinkingCanDisable:false and the three documented effort levels.
+// Snap models answer on the System One protocol and never appear as chat.
+PROVIDER_CAPABILITIES["subq"] = {
+  "subq-savant-1.4":    { vision: true, pdf: true, reasoning: true, thinkingCanDisable: false, contextWindow: 4194304, maxOutput: 65536 },
+  "subq-savant-latest": { vision: true, pdf: true, reasoning: true, thinkingCanDisable: false, contextWindow: 4194304, maxOutput: 65536 },
+};
+
 // Qoder model capability table. The model ids are opaque (`dmodel`, `kmodel`,
 // `qmodel_38max`), so the name heuristics in PATTERN_CAPABILITIES match none of
 // them — without this table every Qoder model is reported text-only and an

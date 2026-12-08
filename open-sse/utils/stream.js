@@ -284,7 +284,11 @@ export function createSSEStream(options = {}) {
                 }
               }
 
-              if (!hasValuableContent(parsed, FORMATS.OPENAI)) {
+              // A usage-only trailer (OpenAI's stream_options shape, SubQ, vLLM)
+              // carries `choices: []` — hasValuableContent says nothing valuable is
+              // in it, but the counts are the whole point of the chunk. Let it through
+              // so extractUsage below records them; nothing is emitted from here.
+              if (!hasValuableContent(parsed, FORMATS.OPENAI) && !parsed?.usage) {
                 continue;
               }
 
@@ -306,6 +310,11 @@ export function createSSEStream(options = {}) {
 
               const extracted = extractUsage(parsed);
               if (extracted) {
+                // A real trailer supersedes the placeholder injected at the finish
+                // chunk: mergeUsage is a max-merge, so keeping the estimate would
+                // pin prompt_tokens to the char/4 guess (SubQ: 2018 vs the real
+                // 106) and leave `estimated: true` on a measured row.
+                if (usage?.estimated) usage = null;
                 usage = mergeUsage(usage, extracted);
               }
 

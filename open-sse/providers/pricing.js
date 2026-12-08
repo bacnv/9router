@@ -237,6 +237,14 @@ export const PROVIDER_PRICING = {
   },
   // Synthetic — per-1M rates derived from the per-token `pricing` block of
   // GET https://api.synthetic.new/v1/models (2026-10-27). `infinite:*` is free.
+  // SubQ AI — every rate line on docs.subq.ai/using-the-api/models/ reads "Free"
+  // (verified 2026-12-08), so usage must not fall through to a pattern rate.
+  subq: {
+    "subq-savant-1.4":    ZERO_PRICING,
+    "subq-savant-latest": ZERO_PRICING,
+    "subq-snap-1.3":      ZERO_PRICING,
+    "subq-snap-latest":   ZERO_PRICING,
+  },
   synthetic: {
     "syn:large:text":   { input: 0.6, output: 1.2, cached: 0.03, reasoning: 1.2 },
     "syn:small:text":   { input: 0.1, output: 0.5, cached: 0.02, reasoning: 0.5 },

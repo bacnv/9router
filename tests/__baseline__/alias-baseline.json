@@ -148,7 +148,9 @@
     "fcineo": "fci-neo",
     "fpt-neo": "fci-neo",
     "fpt-token": "fci-neo",
-    "fci-neo": "fci-neo"
+    "fci-neo": "fci-neo",
+    "subq": "subq",
+    "subq-ai": "subq"
   },
   "idToAlias": {
     "agnes": "agnes",
@@ -278,6 +280,7 @@
     "serper": "serper",
     "siliconflow": "siliconflow",
     "stability-ai": "stability-ai",
+    "subq": "subq",
     "synthetic": "syn",
     "tavily": "tavily",
     "tencent": "hunyuan",
@@ -419,6 +422,7 @@
     "sensenova-intl",
     "siliconflow",
     "stability-ai",
+    "subq",
     "syn",
     "together",
     "tokenharbor",

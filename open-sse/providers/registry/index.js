@@ -86,6 +86,7 @@ import p81 from "./searxng.js";
 import p82 from "./serper.js";
 import p83 from "./siliconflow.js";
 import p139 from "./sensenova.js";
+import p162 from "./subq.js";
 import p84 from "./stability-ai.js";
 import p85 from "./tavily.js";
 import p86 from "./together.js";
@@ -243,6 +244,7 @@ export default [
   p82,
   p83,
   p139,
+  p162,
   p84,
   p85,
   p86,
