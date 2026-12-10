@@ -241,6 +241,7 @@ export async function handleImageGenerationCore({
             "Content-Type": mime,
             "Content-Disposition": `inline; filename="image.${fmt === "jpeg" ? "jpg" : fmt}"`,
             "Access-Control-Allow-Origin": "*",
+            ...adapter.binaryResponseHeaders?.(finalBody),
           },
         }),
       };
