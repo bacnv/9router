@@ -38,10 +38,12 @@ export async function POST(request, { params }) {
       // account until the old expiry, which is exactly the "quota is back but Claude
       // Code is still blocked" report. Clearing is safe — a still-exhausted window
       // re-locks on its next 429 with a fresh reset time.
-      await updateProviderConnection(connectionId, buildResetQuotaStateUpdate(connection))
-        .catch((e) => console.warn(`[Claude Reset] cleared upstream, but lock cleanup failed: ${e.message}`));
-      return Response.json(result);
-    }
+      try {
+        await updateProviderConnection(connectionId, buildResetQuotaStateUpdate(connection));
+      } catch (e) {
+        console.warn(`[Claude Reset] cleared upstream, but lock cleanup failed: ${e.message}`);
+      }
+      return Response.json(result);    }
     const status = result.status >= 400 && result.status < 500 ? result.status : 409;
     return Response.json({ ...result, message: result.message || `Reset not applied: ${result.reason || result.result || "unknown"}` }, { status });
   } catch (error) {

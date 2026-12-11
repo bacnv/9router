@@ -61,6 +61,8 @@ const STRIP_RULES = [
   // against /inference/go/openai/v1/chat/completions with one key: 12/12 structured calls 400,
   // 4/4 identical calls without the field 200.
   { provider: "opencode-go", match: /^deepseek/i, drop: ["response_format"] },
+  // The OpenCode Go upstream rejects stop sequences for Muse Ember 1.1 Free.
+  { provider: "opencode-go", match: /^muse-ember-1\.1-free(?:\([^()]+\))?$/i, drop: ["stop"] },
   // SubQ Savant pins temperature to 1: any other value is a 400 unsupported_value
   // (docs + live probe 2026-12-08). Drop it so a client's 0.7 does not kill the call;
   // omitting the field means "1" upstream. Also drop logprobs (unsupported_parameter).

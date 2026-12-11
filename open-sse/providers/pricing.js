@@ -212,7 +212,13 @@ export const MODEL_PRICING = {
  * Only include entries where price DIFFERS from MODEL_PRICING.
  * Keyed by provider alias (cc, cx, gc, gh, ...) or provider id (openai, anthropic, ...).
  */
+const minimaxApiPricing = {
+  "MiniMax-M4": { input: 0.80, output: 3.10, cached: 0.05, reasoning: 3.10 },
+};
+
 export const PROVIDER_PRICING = {
+  minimax: minimaxApiPricing,
+  "minimax-cn": minimaxApiPricing,
   // Cloudflare Workers AI — rates from developers.cloudflare.com/workers-ai/platform/pricing.
   // Neuron rates converted to USD at $0.011/1,000 neurons. Without these, cf requests
   // record cost 0 and the daily free-neuron guard (src/lib/cloudflareFreeTier.js) reads

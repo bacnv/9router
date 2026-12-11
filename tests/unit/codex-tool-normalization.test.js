@@ -327,13 +327,23 @@ describe("CodexExecutor tool normalization", () => {
   it.each([
     { model: "gpt-6.2-sol", lite: true },
     { model: "gpt-6.2-astra", lite: true },
-  ])("sanitizes uniqueItems in serialized outbound tools for $model", ({ model, lite }) => {
+  ])("sanitizes unsupported schema constraints in serialized outbound tools for $model", ({ model, lite }) => {
     const executor = new CodexExecutor();
+    const patterns = {
+      scriptName: "^(?!\\.\\.?$)[a-z0-9-]+$",
+      lookahead: "^(?=abc)abc$",
+      lookbehind: "(?<=prefix)suffix$",
+      negativeLookbehind: "(?<!prefix)suffix$",
+      escaped: "^\\(?=literal$",
+      characterClass: "^[(?=!<]+$",
+      compatible: "^(?:abc|def)$",
+    };
     const sourceParameters = {
       type: "object",
       properties: {
         targets: { type: "array", items: { type: "string" }, uniqueItems: true },
         uniqueItems: { type: "boolean", default: { uniqueItems: true } },
+        ...Object.fromEntries(Object.entries(patterns).map(([name, pattern]) => [name, { type: "string", pattern, minLength: 1 }])),
       },
       required: ["targets"],
     };
@@ -362,5 +372,14 @@ describe("CodexExecutor tool normalization", () => {
     expect(parsed[0].parameters.properties.targets).toEqual({ type: "array", items: { type: "string" } });
     expect(parsed[0].parameters.properties.uniqueItems).toEqual({ type: ["boolean", "null"], default: { uniqueItems: true } });
     expect(sourceParameters.properties.targets.uniqueItems).toBe(true);
+    // These properties are optional in the source schema, so the fork's nullable
+    // widening adds "null" to their type (upstream leaves optional props alone).
+    for (const name of ["scriptName", "lookahead", "lookbehind", "negativeLookbehind"]) {
+      expect(parsed[0].parameters.properties[name]).toEqual({ type: ["string", "null"], minLength: 1 });
+      expect(sourceParameters.properties[name].pattern).toBe(patterns[name]);
+    }
+    for (const name of ["escaped", "characterClass", "compatible"]) {
+      expect(parsed[0].parameters.properties[name].pattern).toBe(patterns[name]);
+    }
   });
 });

@@ -454,10 +454,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > cline → headers (a
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.5.131",
+    "User-Agent": "9Router/0.6.1",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.5.131",
-    "X-CORE-VERSION": "0.5.131",
+    "X-CLIENT-VERSION": "0.6.1",
+    "X-CORE-VERSION": "0.6.1",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v22.23.2",
@@ -467,10 +467,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > cline → headers (a
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.5.131",
+    "User-Agent": "9Router/0.6.1",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.5.131",
-    "X-CORE-VERSION": "0.5.131",
+    "X-CLIENT-VERSION": "0.6.1",
+    "X-CORE-VERSION": "0.6.1",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v22.23.2",
@@ -481,10 +481,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > cline → headers (a
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.5.131",
+    "User-Agent": "9Router/0.6.1",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.5.131",
-    "X-CORE-VERSION": "0.5.131",
+    "X-CLIENT-VERSION": "0.6.1",
+    "X-CORE-VERSION": "0.6.1",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v22.23.2",
@@ -500,10 +500,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > clinepass → header
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.5.131",
+    "User-Agent": "9Router/0.6.1",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.5.131",
-    "X-CORE-VERSION": "0.5.131",
+    "X-CLIENT-VERSION": "0.6.1",
+    "X-CORE-VERSION": "0.6.1",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v22.23.2",
@@ -513,10 +513,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > clinepass → header
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.5.131",
+    "User-Agent": "9Router/0.6.1",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.5.131",
-    "X-CORE-VERSION": "0.5.131",
+    "X-CLIENT-VERSION": "0.6.1",
+    "X-CORE-VERSION": "0.6.1",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v22.23.2",
@@ -527,10 +527,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > clinepass → header
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.5.131",
+    "User-Agent": "9Router/0.6.1",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.5.131",
-    "X-CORE-VERSION": "0.5.131",
+    "X-CLIENT-VERSION": "0.6.1",
+    "X-CORE-VERSION": "0.6.1",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v22.23.2",
@@ -919,6 +919,28 @@ exports[`GOLDEN buildHeaders (default executor providers) > glm-cn → headers (
     "Accept": "text/event-stream",
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
+  },
+}
+`;
+
+exports[`GOLDEN buildHeaders (default executor providers) > google-ai-plan → headers (apiKey / oauth) 1`] = `
+{
+  "apiKey": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "opencode/2.5.1",
+  },
+  "nonStream": {
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "opencode/2.5.1",
+  },
+  "oauth": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "opencode/2.5.1",
   },
 }
 `;
@@ -2236,6 +2258,13 @@ exports[`GOLDEN buildUrl (default executor providers) > glm-cn → url (stream +
 {
   "nonStream": "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions",
   "stream": "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions",
+}
+`;
+
+exports[`GOLDEN buildUrl (default executor providers) > google-ai-plan → url (stream + non-stream) 1`] = `
+{
+  "nonStream": "https://generativelanguage.googleapis.com/v1beta/test-model:generateContent",
+  "stream": "https://generativelanguage.googleapis.com/v1beta/test-model:streamGenerateContent?alt=sse",
 }
 `;
 

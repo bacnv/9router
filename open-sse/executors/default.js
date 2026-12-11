@@ -381,6 +381,9 @@ export class DefaultExecutor extends BaseExecutor {
       kimi: () => this.refreshKimi(credentials, proxyOptions),
       "kimi-coding": () => this.refreshKimi(credentials, proxyOptions),
       kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions),
+      // Console device grant is JSON, declared by oauth.refresh.encoding
+      "opencode-go": () => this.refreshFromGrant(credentials, proxyOptions),
+      "opencode-zen": () => this.refreshFromGrant(credentials, proxyOptions),
       xai: () => this.refreshWithForm(PROVIDERS.xai.refreshUrl, {
         grant_type: "refresh_token",
         refresh_token: credentials.refreshToken,

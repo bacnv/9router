@@ -4,6 +4,7 @@
 // Schema keywords/patterns:
 // - `pattern` values using Unicode property escapes (`\p{...}` / `\P{...}`),
 //   which fail Codex's regex engine with 400 Invalid schema ... is not a 'regex'
+// - `pattern` values using lookahead or lookbehind (#6040)
 // - `uniqueItems`, which Codex's schema validator rejects
 //
 // The request is deterministically malformed for this provider, so every
@@ -25,9 +26,10 @@
 // that do support `\p{...}` keep the constraint untouched — the strip runs only
 // on the Codex dispatch path. Within it, only constraints Codex has actually
 // been observed to reject are removed: `pattern` strings containing a property
-// escape, `uniqueItems`, and the `propertyNames` keyword. Everything else
-// (including valid patterns, `default`/`enum` data, and map keys) passes through
-// byte-identical. Add to UNSUPPORTED_KEYWORDS only with a captured 400 in hand.
+// escape or lookahead/lookbehind, `uniqueItems`, and the `propertyNames`
+// keyword. Everything else (including valid patterns, `default`/`enum` data, and
+// map keys) passes through byte-identical. Add to UNSUPPORTED_KEYWORDS only with
+// a captured 400 in hand.
 
 // `\p{...}` / `\P{...}` with an odd number of preceding backslashes — an even
 // count means the backslash itself is escaped, so `\\p{Cc}` is a literal "p".
@@ -39,6 +41,24 @@ const UNSUPPORTED_KEYWORDS = new Set(["propertyNames"]);
 
 export function hasUnicodePropertyEscape(pattern) {
   return typeof pattern === "string" && UNICODE_PROPERTY_ESCAPE.test(pattern);
+}
+
+function hasLookaround(pattern) {
+  if (typeof pattern !== "string") return false;
+  let inCharacterClass = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const char = pattern[i];
+    if (char === "\\") {
+      i++;
+    } else if (inCharacterClass) {
+      if (char === "]") inCharacterClass = false;
+    } else if (char === "[") {
+      inCharacterClass = true;
+    } else if (char === "(" && /^\(\?<?[=!]/.test(pattern.slice(i, i + 4))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Copy-on-write walk: returns the original reference when nothing changed, so
@@ -62,7 +82,7 @@ function stripNode(node, stats) {
   let changed = false;
   const next = {};
   for (const [key, value] of Object.entries(node)) {
-    if ((key === "pattern" && hasUnicodePropertyEscape(value)) || key === "uniqueItems") {
+    if ((key === "pattern" && (hasUnicodePropertyEscape(value) || hasLookaround(value))) || key === "uniqueItems") {
       stats.removed++;
       changed = true;
       continue;
@@ -95,10 +115,10 @@ function stripNode(node, stats) {
   return changed ? next : node;
 }
 
-// Remove only the constraints Codex's validator rejects — `pattern` strings
-// carrying `\p{...}`, `uniqueItems`, and UNSUPPORTED_KEYWORDS — while preserving
-// schema maps and literal data. Returns the same reference when the schema is
-// already compatible.
+// Remove the unsupported constraints Codex's validator rejects — `pattern`
+// strings carrying `\p{...}` or lookaround, `uniqueItems`, and
+// UNSUPPORTED_KEYWORDS — while preserving schema maps and literal data.
+// Returns the same reference when the schema is already compatible.
 export function stripCodexUnsupportedPatterns(schema, stats = { removed: 0 }) {
   return stripNode(schema, stats);
 }
