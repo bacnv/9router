@@ -32,6 +32,7 @@ const ALIAS_TOKENS = [
   "odg","opendesign","opendesign-go","dr","relay","deeprelay",
   "qc","qctp","qwencloud","qwen-cloud",
   "gaip","google-ai-plan",
+  "cgt","chatgpt","chatgpt-plan","siwc",
   "fcineo","fpt-neo","fpt-token","fci-neo",
   "subq","subq-ai",
 ];

@@ -206,11 +206,11 @@
     "baseUrl": "https://chatgpt.com/backend-api/codex/responses",
     "format": "openai-responses",
     "forceStream": true,
-    "cliVersion": "0.169.1",
+    "cliVersion": "0.177.1",
     "headers": {
       "originator": "codex_cli_rs",
-      "User-Agent": "codex_cli_rs/0.169.1",
-      "version": "0.169.1"
+      "User-Agent": "codex_cli_rs/0.177.1",
+      "version": "0.177.1"
     },
     "usage": {
       "url": "https://chatgpt.com/backend-api/wham/usage",
@@ -1325,6 +1325,13 @@
     "baseUrl": "https://muse.ai",
     "format": "openai",
     "authType": "cookie"
+  },
+  "chatgpt": {
+    "baseUrl": "https://api.openai.com/v1/responses",
+    "format": "openai-responses",
+    "headers": {
+      "User-Agent": "9Router"
+    }
   },
   "chatgpt-web": {
     "baseUrl": "https://chatgpt.com",

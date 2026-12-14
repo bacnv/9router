@@ -351,6 +351,28 @@ exports[`GOLDEN buildHeaders (default executor providers) > charm → headers (a
 }
 `;
 
+exports[`GOLDEN buildHeaders (default executor providers) > chatgpt → headers (apiKey / oauth) 1`] = `
+{
+  "apiKey": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "9Router",
+  },
+  "nonStream": {
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "9Router",
+  },
+  "oauth": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "9Router",
+  },
+}
+`;
+
 exports[`GOLDEN buildHeaders (default executor providers) > chatgpt-web → headers (apiKey / oauth) 1`] = `
 {
   "apiKey": {
@@ -2097,6 +2119,13 @@ exports[`GOLDEN buildUrl (default executor providers) > charm → url (stream + 
 {
   "nonStream": "https://hyper.charm.land/v1/chat/completions",
   "stream": "https://hyper.charm.land/v1/chat/completions",
+}
+`;
+
+exports[`GOLDEN buildUrl (default executor providers) > chatgpt → url (stream + non-stream) 1`] = `
+{
+  "nonStream": "https://api.openai.com/v1/responses",
+  "stream": "https://api.openai.com/v1/responses",
 }
 `;
 

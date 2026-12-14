@@ -86,7 +86,7 @@ import p81 from "./searxng.js";
 import p82 from "./serper.js";
 import p83 from "./siliconflow.js";
 import p139 from "./sensenova.js";
-import p164 from "./subq.js";
+import p165 from "./subq.js";
 import p84 from "./stability-ai.js";
 import p85 from "./tavily.js";
 import p86 from "./together.js";
@@ -155,9 +155,10 @@ import p157 from "./deeprelay.js";
 import p158 from "./qwencloud.js";
 import p159 from "./desearch.js";
 import p160 from "./google-ai-plan.js";
-import p161 from "./fci-ai.js";
-import p162 from "./charm.js";
-import p163 from "./fci-neo.js";
+import p161 from "./chatgpt.js";
+import p162 from "./fci-ai.js";
+import p163 from "./charm.js";
+import p164 from "./fci-neo.js";
 export default [
   p0,
   p1,
@@ -246,7 +247,7 @@ export default [
   p82,
   p83,
   p139,
-  p164,
+  p165,
   p84,
   p85,
   p86,
@@ -316,4 +317,5 @@ export default [
   p161,
   p162,
   p163,
+  p164,
 ];
