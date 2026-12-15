@@ -225,7 +225,10 @@ export function translateNonStreamingResponse(responseBody, targetFormat, source
 
   // Ollama
   if (targetFormat === FORMATS.OLLAMA) {
-    return ollamaBodyToOpenAI(responseBody);
+    const body = ollamaBodyToOpenAI(responseBody);
+    if (sourceFormat === FORMATS.CLAUDE) return openAICompletionToClaudeMessage(body);
+    if (sourceFormat === FORMATS.OPENAI_RESPONSES) return openAICompletionToResponses(body, customToolNames);
+    return body;
   }
 
   return responseBody;
