@@ -14,7 +14,7 @@ describe("ollama ndjson upstream through the streaming guard", async () => {
   const { FORMATS } = await import("../../open-sse/translator/formats.js");
   await initTranslators();
 
-  const MODEL = "deepseek-v4.1-flash:1017-cloud";
+  const MODEL = "deepseek-v4.1-flash:1214-cloud";
   const streamController = createStreamController({ log: LOG, provider: "ollama", model: MODEL });
 
   function ollamaNdjsonResponse(content) {

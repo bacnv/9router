@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { getThinkingLevels } from "../../open-sse/providers/thinkingLevels.js";
 import { applyThinking } from "../../open-sse/translator/concerns/thinkingUnified.js";
 
-const PINNED = ["deepseek-v4.1-flash:cloud", "deepseek-v4.1-flash:1017-cloud"];
+const PINNED = ["deepseek-v4.1-flash:cloud", "deepseek-v4.1-flash:1214-cloud"];
 const FULL_RANGE = ["none", "low", "medium", "high", "xhigh", "max"];
 
 const think = (model, intent) => {

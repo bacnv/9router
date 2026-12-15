@@ -27,7 +27,7 @@ function args({ contentType, targetFormat, raw, provider = "ollama" }) {
     value: {
       providerResponse: new Response(raw, { status: 200, headers: { "content-type": contentType } }),
       provider,
-      model: "deepseek-v4.1-flash:1017-cloud",
+      model: "deepseek-v4.1-flash:1214-cloud",
       sourceFormat: FORMATS.CLAUDE,
       targetFormat,
       userAgent: null,

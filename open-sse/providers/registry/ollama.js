@@ -39,7 +39,7 @@ export default {
     { id: "clef", name: "Clef", kind: "systemone" },
     { id: "clef-flash", name: "Clef Flash", kind: "systemone" },
     { id: "clef:cloud", name: "Clef (Cloud)", kind: "systemone" },
-    { id: "deepseek-v4.1-flash:1017-cloud", name: "DeepSeek V4.1 Flash 1017", reasoningEffortPin: "max" },
+    { id: "deepseek-v4.1-flash:1214-cloud", name: "DeepSeek V4.1 Flash 1214", reasoningEffortPin: "max" },
   ],
   serviceKinds: ["llm", "webFetch", "systemone"],
   systemoneConfig: {
