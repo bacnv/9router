@@ -16,8 +16,8 @@ const COLORS = {
 // Claude model types with defaults (matching Web UI)
 const CLAUDE_MODEL_TYPES = [
   { id: "fable",  name: "Fable",  envKey: "ANTHROPIC_DEFAULT_FABLE_MODEL",  defaultValue: "cc/claude-fable-5-2" },
-  { id: "opus",   name: "Opus",   envKey: "ANTHROPIC_DEFAULT_OPUS_MODEL",   defaultValue: "cc/claude-opus-5" },
-  { id: "sonnet", name: "Sonnet", envKey: "ANTHROPIC_DEFAULT_SONNET_MODEL", defaultValue: "cc/claude-sonnet-5" },
+  { id: "opus",   name: "Opus",   envKey: "ANTHROPIC_DEFAULT_OPUS_MODEL",   defaultValue: "cc/claude-opus-5-6" },
+  { id: "sonnet", name: "Sonnet", envKey: "ANTHROPIC_DEFAULT_SONNET_MODEL", defaultValue: "cc/claude-sonnet-5-6" },
   { id: "haiku",  name: "Haiku",  envKey: "ANTHROPIC_DEFAULT_HAIKU_MODEL",  defaultValue: "cc/claude-haiku-4-5-20251001" },
 ];
 

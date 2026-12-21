@@ -39,7 +39,7 @@ describe("combo presets", () => {
     expect(items.every((i) => !i.name.includes("/"))).toBe(true);
   });
 
-  it("Claude aliases map opus → cc/claude-opus-5 and registry models seed cc/…", () => {
+  it("Claude aliases map opus → cc/claude-opus-5-6 and registry models seed cc/…", () => {
     const items = buildClaudePresetItems();
     const byName = Object.fromEntries(items.map((i) => [i.name, i]));
 
@@ -49,11 +49,11 @@ describe("combo presets", () => {
     });
     expect(byName.opus).toEqual({
       name: "opus",
-      models: ["cc/claude-opus-5"],
+      models: ["cc/claude-opus-5-6"],
     });
     expect(byName.sonnet).toEqual({
       name: "sonnet",
-      models: ["cc/claude-sonnet-5"],
+      models: ["cc/claude-sonnet-5-6"],
     });
     expect(byName.haiku).toEqual({
       name: "haiku",
@@ -65,11 +65,11 @@ describe("combo presets", () => {
     });
     expect(byName.default).toEqual({
       name: "default",
-      models: ["cc/claude-sonnet-5"],
+      models: ["cc/claude-sonnet-5-6"],
     });
     expect(byName.opusplan).toEqual({
       name: "opusplan",
-      models: ["cc/claude-opus-5"],
+      models: ["cc/claude-opus-5-6"],
     });
   });
 
