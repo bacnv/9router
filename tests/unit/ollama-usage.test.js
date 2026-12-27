@@ -82,9 +82,9 @@ describe("ollama registry usage flags", () => {
     expect(getCapabilitiesForModel("ollama", "minimax-m3.1-flash")).toMatchObject({
       vision: true,
       reasoning: true,
-      thinkingFormat: "minimax",
+      thinkingFormat: "openai",
       contextWindow: 1000000,
-      maxOutput: 512000,
+      maxOutput: 524288,
     });
     expect(getPricingForModel("ollama", "minimax-m3.1-flash")).toMatchObject({ input: 0.15, output: 0.6, cached: 0.015 });
   });

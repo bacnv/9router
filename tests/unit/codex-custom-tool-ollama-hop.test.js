@@ -79,7 +79,11 @@ describe("Codex custom tool survives every provider hop", () => {
       tool_choice: "auto",
     };
     const translated = translateRequest(FORMATS.OPENAI_RESPONSES, FORMATS.OLLAMA, "deepseek-v4.1-flash", body, true, null);
-    expect(translated._customToolNames).toEqual(["exec"]);
-    expect(translated.tools.map((tool) => tool.function.name)).toEqual(["exec"]);
+    // Upstream v0.6.5 maps namespace children to a stable alias and records the
+    // reverse map; the custom identity now rides on that alias.
+    const [alias] = translated.tools.map((tool) => tool.function.name);
+    expect(alias).toMatch(/^ns_exec_[0-9a-f]{24}$/);
+    expect(translated._customToolNames).toEqual([alias]);
+    expect([...translated._toolNameMap.values()][0].get(alias)).toMatchObject({ name: "exec", namespace: "functions" });
   });
 });

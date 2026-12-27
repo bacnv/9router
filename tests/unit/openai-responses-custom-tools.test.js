@@ -113,8 +113,12 @@ describe("Codex Responses Lite custom tools → OpenAI Chat", () => {
       tool_choice: "auto",
     }, true, null);
 
-    expect(out.tools.map((tool) => tool.function.name)).toEqual(["exec", "wait"]);
-    expect(out._customToolNames).toEqual(["exec"]);
+    // Upstream v0.6.5 aliases namespace children and maps them back in _toolNameMap.
+    const [execName, waitName] = out.tools.map((tool) => tool.function.name);
+    expect(execName).toMatch(/^ns_exec_[0-9a-f]{24}$/);
+    expect(waitName).toMatch(/^ns_wait_[0-9a-f]{24}$/);
+    expect(out._customToolNames).toEqual([execName]);
+    expect([...out._toolNameMap.values()][0].get(execName)).toMatchObject({ name: "exec", namespace: "functions" });
   });
 });
 
