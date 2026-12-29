@@ -398,7 +398,12 @@ const PROVIDER_MODELS_CONFIG = {
   nvidia: createOpenAIModelsConfig("https://integrate.api.nvidia.com/v1/models"),
   synthetic: createOpenAIModelsConfig("https://api.synthetic.new/openai/v1/models"),
   assemblyai: createOpenAIModelsConfig("https://api.assemblyai.com/v1/models"),
-  "vercel-ai-gateway": createOpenAIModelsConfig("https://ai-gateway.vercel.sh/v1/models"),
+  "vercel-ai-gateway": {
+    ...createOpenAIModelsConfig("https://ai-gateway.vercel.sh/v1/models"),
+    // A Token Pass-scoped key is refused /v1/models (403); the coding-agent
+    // catalog answers the same key (and carries per-team token_pass marks).
+    fallbackUrl: "https://ai-gateway.vercel.sh/coding-agent/v1/models",
+  },
   // OpenAI-compatible aggregators.
   tokenharbor: createOpenAIModelsConfig("https://tokenharbor.ai/v1/models"),
   dahl: createOpenAIModelsConfig("https://inference.dahl.global/v1/models"),
@@ -687,7 +692,10 @@ async function requestModels(conn, config) {
     headers["ChatGPT-Account-Id"] = conn.providerSpecificData.chatgptAccountId;
   }
   const body = typeof config.body === "function" ? config.body(conn) : config.body;
-  const response = await fetchCatalog(conn, url, { method: config.method, headers, body: JSON.stringify(body) });
+  let response = await fetchCatalog(conn, url, { method: config.method, headers, body: JSON.stringify(body) });
+  if (response.status === 403 && config.fallbackUrl) {
+    response = await fetchCatalog(conn, config.fallbackUrl, { method: config.method, headers, body: JSON.stringify(body) });
+  }
   if (!response.ok) return { error: `Failed to fetch models: ${response.status}`, status: response.status };
   const data = await response.json();
   const models = config.parseResponse(data);

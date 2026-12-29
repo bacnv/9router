@@ -338,7 +338,10 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     // the window and retries it over and over — for a 5h window, a 30m cap means ten
     // pointless upstream calls. Providers whose reset is a heuristic keep the cap.
     const providerId = resolveProviderId(provider);
-    const authoritative = providerId === "antigravity" || providerId === "claude" || providerId === "anthropic";
+    // Vercel's Token Pass 5-hour window 429 names its reset in Retry-After; the
+    // window really is that long (up to 5h), so the 30m cap would re-ask an
+    // exhausted key all window long.
+    const authoritative = providerId === "antigravity" || providerId === "claude" || providerId === "anthropic" || providerId === "vercel-ai-gateway";
     cooldownMs = authoritative
       ? resetsAtMs - Date.now()
       : Math.min(resetsAtMs - Date.now(), MAX_RATE_LIMIT_COOLDOWN_MS);

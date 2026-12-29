@@ -58,6 +58,13 @@ const COOLDOWN = {
  */
 export const ERROR_RULES = [
   // --- Text-based rules (checked first, order = priority) ---
+  // Vercel Token Pass (vercel.com/docs/ai-gateway/token-pass/models-and-routing#errors):
+  // a Token Pass-scoped key calling a non-featured model is refused 403 while the
+  // key itself is healthy — request-scoped, so combos move on without cooling the
+  // account. A scoped key whose monthly allowance is spent stays down until the
+  // next billing cycle (the reply names no reset time).
+  { provider: "vercel-ai-gateway", text: "scoped to vercel token pass", requestScoped: true },
+  { provider: "vercel-ai-gateway", text: "token pass credits are used up", cooldownMs: MAX_RATE_LIMIT_COOLDOWN_MS },
   { provider: "codex", text: "model is not supported when using codex with a chatgpt account", cooldownMs: MAX_RATE_LIMIT_COOLDOWN_MS },
   // Intl gateway blocks affect the account/IP, so let the connection back off.
   { provider: "codebuddy-intl", text: "request illegal", backoff: true },

@@ -299,12 +299,17 @@ export async function POST(request) {
           isValid = openaiRes.ok;
           break;
 
-        case "vercel-ai-gateway":
-          const vercelAiGatewayRes = await fetch("https://ai-gateway.vercel.sh/v1/models", {
-            headers: { "Authorization": `Bearer ${apiKey}` },
-          });
-          isValid = vercelAiGatewayRes.ok;
+        case "vercel-ai-gateway": {
+          const vercelHeaders = { Authorization: `Bearer ${apiKey}` };
+          let vercelRes = await fetch("https://ai-gateway.vercel.sh/v1/models", { headers: vercelHeaders });
+          // A Token Pass-scoped key is refused 403 on every non-Token-Pass endpoint
+          // (/v1/models included); the coding-agent surface accepts the same key.
+          if (vercelRes.status === 403) {
+            vercelRes = await fetch("https://ai-gateway.vercel.sh/coding-agent/v1/models", { headers: vercelHeaders });
+          }
+          isValid = vercelRes.ok;
           break;
+        }
 
         case "anthropic":
           const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {

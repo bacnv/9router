@@ -526,6 +526,20 @@ export const PROVIDER_PRICING = {
     "z-ai/glm-5.2": { input: 1.4, output: 4.4, cached: 0.26, reasoning: 4.4 },
     "z-ai/glm-5.3-free": { input: 0, output: 0, cached: 0, reasoning: 0 },
   },
+  // Vercel AI Gateway — Token Pass list prices (vercel.com/docs/ai-gateway/token-pass#list-price).
+  // Token Pass meters each request against these rates, flat 24/7 for DeepSeek
+  // (off-peak; the gateway never applies DeepSeek's 2x on-peak multiplier).
+  "vercel-ai-gateway": {
+    "moonshotai/kimi-k3":                { input: 3.00, output: 15.00, cached: 0.30,  reasoning: 15.00, cache_creation: 3.00 },
+    "moonshotai/kimi-k3.1-pro":          { input: 2.00, output: 10.00, cached: 0.20,  reasoning: 10.00, cache_creation: 2.00 },
+    "zai/glm-5.3":                       { input: 1.40, output: 4.40,  cached: 0.26,  reasoning: 4.40,  cache_creation: 1.40 },
+    "zai/glm-5.3-flash":                 { input: 0.15, output: 0.50,  cached: 0.03,  reasoning: 0.50,  cache_creation: 0.15 },
+    "zai/glm-5.4":                       { input: 1.20, output: 4.00,  cached: 0.22,  reasoning: 4.00,  cache_creation: 1.20 },
+    "deepseek/deepseek-v4.1-flash":      { input: 0.15, output: 0.60,  cached: 0.003, reasoning: 0.60,  cache_creation: 0.15 },
+    "deepseek/deepseek-v4.1-flash-1017": { input: 0.15, output: 0.60,  cached: 0.003, reasoning: 0.60,  cache_creation: 0.15 },
+    "deepseek/deepseek-v4.1-flash-1214": { input: 0.15, output: 0.60,  cached: 0.003, reasoning: 0.60,  cache_creation: 0.15 },
+    "amazon/ergo-1.0":                   { input: 1.00, output: 3.00,  cached: 0.03,  reasoning: 3.00,  cache_creation: 1.25 },
+  },
 };
 
 PROVIDER_PRICING.github = PROVIDER_PRICING.gh;
@@ -535,6 +549,7 @@ PROVIDER_PRICING.ocz = PROVIDER_PRICING["opencode-zen"];
 PROVIDER_PRICING.kgw = PROVIDER_PRICING["kilo-gateway"];
 PROVIDER_PRICING.bzl = PROVIDER_PRICING.bazaarlink;
 PROVIDER_PRICING.samba = PROVIDER_PRICING.sambanova;
+PROVIDER_PRICING.vercel = PROVIDER_PRICING["vercel-ai-gateway"];
 
 /**
  * Pattern-based pricing fallback — matched when no exact model entry found.

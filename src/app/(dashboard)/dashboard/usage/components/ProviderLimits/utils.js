@@ -678,10 +678,12 @@ export function parseQuotaData(provider, data) {
         break;
 
       case "vercel-ai-gateway":
-        // Vercel returns currency credit balance, not request quotas.
-        // The 'Remaining (USD)' row needs explicit remainingPercentage because
-        // its used/total values would otherwise compute the wrong direction
-        // (e.g. used=95.5 / total=100 → 4% instead of 96%).
+        // Vercel returns currency amounts (Token Pass allowance, its 5-hour
+        // window, AI Gateway credit balance) plus a lifetime spend row.
+        // Forward the flags QuotaTable uses: isCreditBalance/currency render
+        // a credit row without a bar, unlimited renders a raw count, unit
+        // labels the used/total numbers. Explicit remainingPercentage stays
+        // authoritative (the allowance's used/total is USD, not a % axis).
         if (data.quotas) {
           Object.entries(data.quotas).forEach(([name, quota]) => {
             normalizedQuotas.push({
@@ -690,6 +692,10 @@ export function parseQuotaData(provider, data) {
               total: quota.total || 0,
               resetAt: quota.resetAt || null,
               remainingPercentage: quota.remainingPercentage,
+              unlimited: quota.unlimited,
+              isCreditBalance: quota.isCreditBalance,
+              currency: quota.currency,
+              unit: quota.unit,
             });
           });
         }

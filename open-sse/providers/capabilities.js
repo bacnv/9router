@@ -712,6 +712,25 @@ PROVIDER_CAPABILITIES["subq"] = {
   "subq-savant-latest": { vision: true, pdf: true, reasoning: true, thinkingCanDisable: false, contextWindow: 4194304, maxOutput: 65536 },
 };
 
+// Vercel AI Gateway — Token Pass featured models. The gateway strips the vendor
+// prefix ("zai/glm-5.3" → "glm-5.3") before its canonical lookup, so without
+// these entries a featured id inherits another vendor's z.ai/kimi/deepseek shape
+// (e.g. GLM-5.4's zai `thinking` object instead of the gateway's shared
+// reasoning_effort). Limits, modalities and effort sets mirror the public
+// catalog at https://ai-gateway.vercel.sh/v1/models (2026-12-30); the gateway
+// speaks OpenAI `reasoning_effort` for every model (transport pins "openai").
+PROVIDER_CAPABILITIES["vercel-ai-gateway"] = {
+  "deepseek/deepseek-v4.1-flash":      { vision: true, pdf: true, reasoning: true, thinkingFormat: "openai", thinkingLevels: ["none", "low", "high", "max"], contextWindow: 1048576, maxOutput: 32768 },
+  "deepseek/deepseek-v4.1-flash-1017": { vision: true, pdf: true, reasoning: true, thinkingFormat: "openai", thinkingLevels: ["none", "low", "high", "max"], contextWindow: 1048576, maxOutput: 262144 },
+  "deepseek/deepseek-v4.1-flash-1214": { vision: true, pdf: true, reasoning: true, thinkingFormat: "openai", thinkingLevels: ["none", "low", "high", "max"], contextWindow: 1048576, maxOutput: 262144 },
+  "zai/glm-5.3":                       { reasoning: true, thinkingFormat: "openai", thinkingCanDisable: false, thinkingLevels: ["low", "high", "max"], contextWindow: 1000000, maxOutput: 131072 },
+  "zai/glm-5.3-flash":                 { vision: true, videoInput: true, reasoning: true, thinkingFormat: "openai", thinkingCanDisable: false, thinkingLevels: ["low", "high", "max"], contextWindow: 1000000, maxOutput: 131000 },
+  "zai/glm-5.4":                       { vision: true, reasoning: true, thinkingFormat: "openai", thinkingCanDisable: false, thinkingLevels: ["low", "high", "max"], contextWindow: 1048576, maxOutput: 262144 },
+  "moonshotai/kimi-k3":                { vision: true, videoInput: true, pdf: true, reasoning: true, thinkingFormat: "openai", thinkingCanDisable: false, thinkingLevels: ["low", "high", "max"], contextWindow: 1000000, maxOutput: 131072 },
+  "moonshotai/kimi-k3.1-pro":          { vision: true, reasoning: true, thinkingFormat: "openai", thinkingCanDisable: false, thinkingLevels: ["low", "high", "max"], contextWindow: 1000000, maxOutput: 262144 },
+  "amazon/ergo-1.0":                   { reasoning: true, thinkingFormat: "openai", thinkingCanDisable: false, thinkingLevels: FULL_EFFORT, contextWindow: 1048576, maxOutput: 131072 },
+};
+
 // Qoder model capability table. The model ids are opaque (`dmodel`, `kmodel`,
 // `qmodel_38max`), so the name heuristics in PATTERN_CAPABILITIES match none of
 // them — without this table every Qoder model is reported text-only and an

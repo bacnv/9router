@@ -67,6 +67,10 @@ const STRIP_RULES = [
   // (docs + live probe 2026-12-08). Drop it so a client's 0.7 does not kill the call;
   // omitting the field means "1" upstream. Also drop logprobs (unsupported_parameter).
   { provider: "subq", drop: ["temperature", "logprobs", "top_logprobs"] },
+  // Vercel AI Gateway's Kimi K3 catalog entry reports temperature:false (fixed
+  // sampling); drop a client's temperature so the call is not a 400. Only K3 —
+  // K3.1 Pro and the other Token Pass models accept temperature.
+  { provider: "vercel-ai-gateway", match: /^moonshotai\/kimi-k3$/, drop: ["temperature"] },
   // Current OpenAI models (gpt-5.x / gpt-6.x) reject `max_tokens` with HTTP 400
   // ("Use 'max_completion_tokens' instead"). Clients send `max_tokens`, so rename it.
   { provider: "openai", renameParams: { max_tokens: "max_completion_tokens" } },

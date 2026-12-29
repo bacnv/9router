@@ -700,7 +700,13 @@ async function testApiKeyConnection(connection, effectiveProxy = null) {
         return { valid: res.ok, error: res.ok ? null : "Invalid API key" };
       }
       case "vercel-ai-gateway": {
-        const res = await fetchWithConnectionProxy("https://ai-gateway.vercel.sh/v1/models", { headers: { Authorization: `Bearer ${connection.apiKey}` } }, effectiveProxy);
+        const headers = { Authorization: `Bearer ${connection.apiKey}` };
+        let res = await fetchWithConnectionProxy("https://ai-gateway.vercel.sh/v1/models", { headers }, effectiveProxy);
+        // Token Pass-scoped keys are refused /v1/models (403); the coding-agent
+        // surface answers the same key.
+        if (res.status === 403) {
+          res = await fetchWithConnectionProxy("https://ai-gateway.vercel.sh/coding-agent/v1/models", { headers }, effectiveProxy);
+        }
         return { valid: res.ok, error: res.ok ? null : "Invalid API key" };
       }
       case "anthropic": {

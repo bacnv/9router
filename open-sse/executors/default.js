@@ -146,6 +146,17 @@ export class DefaultExecutor extends BaseExecutor {
     return resetsAtMs ? { ...base, resetsAtMs } : base;
   }
 
+  // Vercel AI Gateway (Token Pass): a 429 for the 5-hour window limit is parked
+  // until its reset (hours out, named by Retry-After), so the registry's 2×429
+  // retry would only sleep ~4s for a window that cannot reopen. Veto the retry;
+  // only read bodies that can be cloned so parseUpstreamError still sees them.
+  async computeRetryDelay(response, _attempt) {
+    if (this.provider !== "vercel-ai-gateway" || response?.status !== 429) return null;
+    if (typeof response?.clone !== "function") return null;
+    const body = await response.clone().text().catch(() => "");
+    return /token pass 5-hour limit/i.test(body) ? false : null;
+  }
+
   // Gemini 4 long decode: a gemini-format request asking for more than one hop's output
   // re-sends the same body with the top-level continuationToken until the model finishes.
   async execute(args) {

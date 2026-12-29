@@ -8,10 +8,6 @@ import { U } from "./shared.js";
 export { getGlmUsage } from "./glm.js";
 
 
-// Vercel AI Gateway credits endpoint
-// Returns { balance: "95.50", total_used: "4.50" } (USD as decimal strings).
-const VERCEL_AI_GATEWAY_CREDITS_URL = U("vercel-ai-gateway").url;
-
 /**
  * iFlow Usage
  */
@@ -265,34 +261,59 @@ export async function getOllamaUsage(apiKey, providerSpecificData, proxyOptions 
 
 
 
+// Vercel credits replies carry USD decimal strings (or a number); null stays null
+// (token_pass.remaining is null when the gateway cannot read it right now).
+function parseUsd(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function remainingPercent(left, total) {
+  if (!(total > 0)) return 0;
+  return Math.max(0, Math.min(100, Math.round((left / total) * 100)));
+}
+
 /**
- * Vercel AI Gateway usage — credit balance for the API key
+ * Vercel AI Gateway usage — AI Gateway credit balance + Token Pass state
  *
- * Calls GET /v1/credits which returns:
- *   { "balance": "95.50", "total_used": "4.50" }   (USD as decimal strings)
+ * GET /v1/credits returns:
+ *   { balance, total_used,
+ *     token_pass: null | { granted?, remaining, resets_at,
+ *       window: null | { limit, used, started_at, resets_at } } }  (USD strings)
  *
- * We surface this as a single "Balance ($)" quota row so the existing
- * QuotaTable / progress-bar UI can render it. used = total_used,
- * total = balance + total_used (the original credit allotment), so the
- * remaining percentage equals balance / total.
+ * Rows: "Token Pass" (monthly allowance, when a pass is active), "Token Pass (5h)"
+ * (the $5 plan's fixed 5-hour window), "Credit balance" (AI Gateway credits) and
+ * "Used (USD)" (lifetime AI Gateway spend, uncapped).
+ * A Token Pass-scoped key is refused /v1/credits; the coding-agent credits route
+ * (scopedUrl) returns the same payload to it.
  *
- * Docs: https://vercel.com/docs/ai-gateway/usage
+ * Docs: https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api#check-credit-balance
  */
 export async function getVercelAiGatewayUsage(apiKey, proxyOptions = null) {
   if (!apiKey) {
     return { message: "Vercel AI Gateway API key not available." };
   }
 
-  try {
-    const response = await proxyAwareFetch(VERCEL_AI_GATEWAY_CREDITS_URL, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: "application/json",
-      },
-    }, proxyOptions);
+  const { url: creditsUrl, scopedUrl } = U("vercel-ai-gateway");
+  const fetchCredits = (url) => proxyAwareFetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      Accept: "application/json",
+    },
+  }, proxyOptions);
 
-    if (response.status === 401 || response.status === 403) {
+  try {
+    let response = await fetchCredits(creditsUrl);
+    // A Token Pass-scoped key gets a 403 on every non-Token-Pass endpoint; its
+    // pass state is still readable on the coding-agent credits route.
+    if (response.status === 403 && scopedUrl) {
+      const scoped = await fetchCredits(scopedUrl);
+      if (scoped.ok) response = scoped;
+    }
+
+    if (response.status === 401) {
       return { message: "Vercel AI Gateway API key invalid or expired." };
     }
 
@@ -305,43 +326,88 @@ export async function getVercelAiGatewayUsage(apiKey, proxyOptions = null) {
     const data = await response.json();
 
     // Vercel returns numeric strings; coerce safely.
-    const balance = Number(data?.balance) || 0;
-    const totalUsed = Number(data?.total_used) || 0;
+    const balance = parseUsd(data?.balance) ?? 0;
+    const totalUsed = parseUsd(data?.total_used) ?? 0;
+    const pass = data?.token_pass && typeof data.token_pass === "object" ? data.token_pass : null;
 
-    // Vercel gives $5/month free credit. The API doesn't return the
-    // monthly allocation so we use the known constant as the denominator.
-    const MONTHLY_CREDIT = 5;
-    const remainingPercentage = (balance / MONTHLY_CREDIT) * 100;
+    const quotas = {};
+    let plan = "Pay-as-you-go";
+    let message = null;
 
-    if (balance <= 0 && totalUsed <= 0) {
+    if (pass) {
+      plan = "Token Pass";
+      const remaining = parseUsd(pass.remaining);
+      const win = pass.window && typeof pass.window === "object" ? pass.window : null;
+      const winLimit = win ? parseUsd(win.limit) : null;
+      // Gateway replies include the monthly grant; docs samples omit it, and a
+      // $5-plan 5-hour window limit is 20% of the grant (5 × limit).
+      const granted = parseUsd(pass.granted) ?? (winLimit > 0 ? winLimit * 5 : null);
+
+      if (remaining === null) {
+        message = "Token Pass balance is temporarily unavailable.";
+      } else if (granted > 0) {
+        quotas["Token Pass"] = {
+          used: Math.max(0, granted - remaining),
+          total: granted,
+          remainingPercentage: remainingPercent(remaining, granted),
+          resetAt: pass.resets_at || null,
+          unlimited: false,
+          unit: "USD",
+        };
+      } else {
+        // No grant to measure against: show what is left without inventing a total.
+        quotas["Token Pass"] = {
+          used: 0,
+          total: remaining,
+          remainingPercentage: 100,
+          resetAt: pass.resets_at || null,
+          isCreditBalance: true,
+          currency: "USD",
+        };
+      }
+
+      if (win && winLimit > 0) {
+        const winUsed = parseUsd(win.used) ?? 0;
+        quotas["Token Pass (5h)"] = {
+          used: winUsed,
+          total: winLimit,
+          remainingPercentage: remainingPercent(winLimit - winUsed, winLimit),
+          resetAt: win.resets_at || null,
+          unlimited: false,
+          unit: "USD",
+        };
+      }
+    }
+
+    if (balance > 0) {
+      quotas["Credit balance"] = {
+        used: 0,
+        total: balance,
+        remainingPercentage: 100,
+        isCreditBalance: true,
+        currency: "USD",
+      };
+    }
+
+    if (totalUsed > 0) {
+      quotas["Used (USD)"] = {
+        used: totalUsed,
+        total: 0,
+        remaining: 0,
+        remainingPercentage: 100,
+        unlimited: true,
+      };
+    }
+
+    if (Object.keys(quotas).length === 0) {
       return {
-        plan: "Pay-as-you-go",
-        message: "Vercel AI Gateway connected. No credit allocation found (BYOK or unfunded account).",
+        plan,
+        message: message || "Vercel AI Gateway connected. No credit allocation found (BYOK or unfunded account).",
         quotas: {},
       };
     }
 
-    // "Used (USD)": how much has been spent this month (no fixed cap → unlimited).
-    // "Remaining (USD)": balance remaining out of the $5 monthly allocation.
-    return {
-      plan: "Pay-as-you-go",
-      quotas: {
-        "Used (USD)": {
-          used: totalUsed,
-          total: 0,
-          remaining: 0,
-          remainingPercentage: 100,
-          unlimited: true,
-        },
-        "Remaining (USD)": {
-          used: balance,
-          total: MONTHLY_CREDIT,
-          remaining: balance,
-          remainingPercentage,
-          unlimited: false,
-        },
-      },
-    };
+    return { plan, ...(message ? { message } : {}), quotas };
   } catch (error) {
     return { message: `Vercel AI Gateway error: ${error.message}` };
   }
