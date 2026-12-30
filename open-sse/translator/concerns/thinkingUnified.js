@@ -304,6 +304,11 @@ function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "",
 
   switch (fmt) {
     case "openai": {
+      // Registry effort pin (see ollama below): every requested level, "none"
+      // included, goes out as the pin — Vercel Token Pass's DeepSeek V4.1 Flash
+      // only serves the top tier usefully, same as Ollama's cloud lane.
+      const pin = reasoningEffortPin(provider, model);
+      if (pin) { body.reasoning_effort = pin; break; }
       if (none && canDisable) { body.reasoning_effort = "none"; break; }
       const level = toLevel(eff);
       // A provider may collapse a level onto another on its wire (Synthetic's
@@ -419,9 +424,8 @@ function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "",
       // that one. Same outcome as Codex's normalizeReasoningEffort pins GPT-6
       // Luna, but expressed separately from thinkingLevels so the picker stays
       // complete.
-      const pin = (PROVIDER_MODELS[PROVIDER_ID_TO_ALIAS[provider] || provider] || [])
-        .find((entry) => entry.id === model)?.reasoningEffortPin;
-      if (pin) { body.think = pin === "max" ? "max" : pin; break; }
+      const pin = reasoningEffortPin(provider, model);
+      if (pin) { body.think = pin; break; }
       if (none && canDisable) { body.think = false; break; }
       const level = toLevel(eff);
       body.think = level === "xhigh" ? "max" : level === "auto" ? true : level;
@@ -494,6 +498,13 @@ function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "",
     default:
       break;
   }
+}
+
+// The registry's per-model effort pin ("max" only today): the picker keeps the
+// full level list, the wire always sends this one.
+function reasoningEffortPin(provider, model) {
+  return (PROVIDER_MODELS[PROVIDER_ID_TO_ALIAS[provider] || provider] || [])
+    .find((entry) => entry.id === model)?.reasoningEffortPin;
 }
 
 // Public entry: normalize thinking for the resolved target format.

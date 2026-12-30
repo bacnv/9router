@@ -39,3 +39,27 @@ describe("ollama effort pin", () => {
     expect(think("kimi-k2.5", { mode: "none" })).toBe(false);
   });
 });
+
+describe("vercel Token Pass effort pin", () => {
+  const VERCEL_MODEL = "deepseek/deepseek-v4.1-flash";
+  const vbody = (intent) => {
+    const body = { messages: [], model: VERCEL_MODEL };
+    applyThinking("openai", VERCEL_MODEL, body, "vercel-ai-gateway", intent);
+    return body.reasoning_effort;
+  };
+
+  it("keeps every picker level while sending max for all of them", () => {
+    expect(getThinkingLevels("vercel-ai-gateway", VERCEL_MODEL)).toEqual(["none", "low", "high", "max"]);
+    for (const level of ["low", "high", "max", "xhigh", "minimal"]) {
+      expect(vbody({ mode: "level", level })).toBe("max");
+    }
+    expect(vbody({ mode: "auto" })).toBe("max");
+    expect(vbody({ mode: "none" })).toBe("max");
+  });
+
+  it("leaves the other Vercel models alone", () => {
+    const body = { messages: [], model: "zai/glm-5.3" };
+    applyThinking("openai", "zai/glm-5.3", body, "vercel-ai-gateway", { mode: "level", level: "low" });
+    expect(body.reasoning_effort).toBe("low");
+  });
+});

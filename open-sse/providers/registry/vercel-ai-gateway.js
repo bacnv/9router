@@ -49,7 +49,9 @@ export default {
   // `thinkingLevels` are the catalog's own reasoning_options effort values; the
   // gateway also accepts reasoning_effort for every other model via /v1/models.
   models: [
-    { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", thinkingLevels: ["none", "low", "high", "max"] },
+    // Same as ollama's deepseek-v4.1-flash:cloud — the picker keeps all levels,
+    // the wire always sends reasoning_effort "max".
+    { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", thinkingLevels: ["none", "low", "high", "max"], reasoningEffortPin: "max" },
     { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash 1017", thinkingLevels: ["none", "low", "high", "max"] },
     { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash 1214", thinkingLevels: ["none", "low", "high", "max"] },
     { id: "zai/glm-5.3", name: "GLM 5.3", thinkingLevels: ["low", "high", "max"] },
