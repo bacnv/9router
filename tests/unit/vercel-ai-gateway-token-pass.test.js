@@ -300,22 +300,74 @@ describe("POST /api/providers/validate — Vercel Token Pass-scoped key", () => 
   });
 });
 
-describe("Vercel model discovery — Token Pass-scoped key", () => {
+describe("Vercel model discovery — Token Pass models only", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("falls back to /coding-agent/v1/models when /v1/models returns 403", async () => {
+  it("fetches the coding-agent catalog and keeps only the team's token_pass models", async () => {
     const { discoverConnectionModels } = await import("../../src/lib/modelCatalog/discovery.js");
     const calls = [];
     vi.stubGlobal("fetch", vi.fn(async (url, init) => {
       calls.push([String(url), init?.headers?.Authorization]);
-      if (String(url) === "https://ai-gateway.vercel.sh/v1/models") return new Response("{}", { status: 403 });
-      return Response.json({ data: [{ id: "zai/glm-5.3", name: "GLM 5.3" }] });
+      return Response.json({ data: [
+        { id: "zai/glm-5.3", name: "GLM 5.3", token_pass: true },
+        { id: "moonshotai/kimi-k3", name: "Kimi K3", token_pass: true },
+        { id: "openai/gpt-5.4", name: "GPT-5.4" },
+        { id: "anthropic/claude-sonnet-4.6", name: "Claude Sonnet 4.6", token_pass: false },
+      ] });
+    }));
+    const result = await discoverConnectionModels({ provider: "vercel-ai-gateway", apiKey: "vck_test" });
+    expect(calls).toEqual([[SCOPED_MODELS_URL, "Bearer vck_test"]]);
+    expect(result.models.map((m) => m.id)).toEqual(["moonshotai/kimi-k3", "zai/glm-5.3"]);
+  });
+
+  it("keeps the nine featured models when the catalog carries no token_pass marks (public catalog)", async () => {
+    const { discoverConnectionModels } = await import("../../src/lib/modelCatalog/discovery.js");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [
+      { id: "zai/glm-5.3", name: "GLM 5.3" },
+      { id: "moonshotai/kimi-k3", name: "Kimi K3" },
+      { id: "openai/gpt-5.4", name: "GPT-5.4" },
+      { id: "anthropic/claude-sonnet-4.6", name: "Claude Sonnet 4.6" },
+    ] })));
+    const result = await discoverConnectionModels({ provider: "vercel-ai-gateway", apiKey: "vck_test" });
+    expect(result.models.map((m) => m.id)).toEqual(["moonshotai/kimi-k3", "zai/glm-5.3"]);
+  });
+
+  it("falls back to /v1/models when /coding-agent/v1/models returns 403", async () => {
+    const { discoverConnectionModels } = await import("../../src/lib/modelCatalog/discovery.js");
+    const calls = [];
+    vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+      calls.push([String(url), init?.headers?.Authorization]);
+      if (String(url) === SCOPED_MODELS_URL) return new Response("{}", { status: 403 });
+      return Response.json({ data: [{ id: "zai/glm-5.3", name: "GLM 5.3", token_pass: true }] });
     }));
     const result = await discoverConnectionModels({ provider: "vercel-ai-gateway", apiKey: "vck_test" });
     expect(calls).toEqual([
-      ["https://ai-gateway.vercel.sh/v1/models", "Bearer vck_test"],
-      ["https://ai-gateway.vercel.sh/coding-agent/v1/models", "Bearer vck_test"],
+      [SCOPED_MODELS_URL, "Bearer vck_test"],
+      [VALIDATE_URL, "Bearer vck_test"],
     ]);
-    expect(result.models.map((m) => m.id)).toContain("zai/glm-5.3");
+    expect(result.models.map((m) => m.id)).toEqual(["zai/glm-5.3"]);
+  });
+
+  it("suggested-models filter keeps token_pass marks when present and falls back to featured ids", async () => {
+    const { FILTERS } = await import("../../src/app/api/providers/suggested-models/filters.js");
+    expect(FILTERS["vercel-token-pass"]([
+      { id: "zai/glm-5.3", name: "GLM 5.3", token_pass: true },
+      { id: "openai/gpt-5.4", name: "GPT-5.4" },
+    ])).toEqual([{ id: "zai/glm-5.3", name: "GLM 5.3", contextLength: undefined }]);
+    expect(FILTERS["vercel-token-pass"]([
+      { id: "zai/glm-5.3", name: "GLM 5.3", context_window: 1000000 },
+      { id: "openai/gpt-5.4", name: "GPT-5.4" },
+    ])).toEqual([{ id: "zai/glm-5.3", name: "GLM 5.3", contextLength: 1000000 }]);
+    expect(FILTERS["vercel-token-pass"]([]).map((m) => m.id)).toEqual([
+      "amazon/ergo-1.0",
+      "deepseek/deepseek-v4.1-flash",
+      "deepseek/deepseek-v4.1-flash-1017",
+      "deepseek/deepseek-v4.1-flash-1214",
+      "moonshotai/kimi-k3",
+      "moonshotai/kimi-k3.1-pro",
+      "zai/glm-5.3",
+      "zai/glm-5.3-flash",
+      "zai/glm-5.4",
+    ]);
   });
 });

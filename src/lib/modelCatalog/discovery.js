@@ -399,10 +399,13 @@ const PROVIDER_MODELS_CONFIG = {
   synthetic: createOpenAIModelsConfig("https://api.synthetic.new/openai/v1/models"),
   assemblyai: createOpenAIModelsConfig("https://api.assemblyai.com/v1/models"),
   "vercel-ai-gateway": {
-    ...createOpenAIModelsConfig("https://ai-gateway.vercel.sh/v1/models"),
-    // A Token Pass-scoped key is refused /v1/models (403); the coding-agent
-    // catalog answers the same key (and carries per-team token_pass marks).
-    fallbackUrl: "https://ai-gateway.vercel.sh/coding-agent/v1/models",
+    // The coding-agent catalog serves both standard and Token Pass-scoped keys
+    // and marks each team's Token Pass models (`token_pass: true`); the picker
+    // keeps only those. A scoped key is refused /v1/models (403), so that URL
+    // is the fallback only.
+    ...createOpenAIModelsConfig("https://ai-gateway.vercel.sh/coding-agent/v1/models"),
+    parseResponse: (data) => FILTERS["vercel-token-pass"](data?.data ?? data?.models ?? data),
+    fallbackUrl: "https://ai-gateway.vercel.sh/v1/models",
   },
   // OpenAI-compatible aggregators.
   tokenharbor: createOpenAIModelsConfig("https://tokenharbor.ai/v1/models"),

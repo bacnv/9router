@@ -1,4 +1,5 @@
 import { normalizeNousFreeModels } from "open-sse/services/nous.js";
+import { getModelsByProviderId } from "open-sse/config/providerModels.js";
 
 // Free OpenCode models that don't use the "-free" id suffix
 const KNOWN_FREE_OPENCODE_MODELS = ["big-pickle"];
@@ -22,6 +23,26 @@ export const FILTERS = {
         contextLength: Number(m.context_window ?? m.context_length) || undefined,
       }))
       .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+
+  // Vercel Token Pass: only the featured models the pass pays for. The
+  // coding-agent catalog marks a team's Token Pass models (`token_pass: true`);
+  // the public catalog carries no marks, so fall back to the registry's
+  // featured list (the nine Token Pass ids).
+  "vercel-token-pass": (models) => {
+    const rows = (Array.isArray(models) ? models : [])
+      .filter((m) => typeof m?.id === "string" && m.id.trim() !== "");
+    const featured = new Map(getModelsByProviderId("vercel-ai-gateway").map((m) => [m.id, m]));
+    const marked = rows.filter((m) => m.token_pass === true);
+    const source = marked.length ? marked : rows.filter((m) => featured.has(m.id));
+    const picked = source.length ? source : [...featured.values()];
+    return picked
+      .map((m) => ({
+        id: m.id,
+        name: m.display_name || m.name || featured.get(m.id)?.name || m.id,
+        contextLength: Number(m.context_window ?? m.context_length) || undefined,
+      }))
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  },
 
   "openrouter-free": (models) =>
     models
